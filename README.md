@@ -1,14 +1,11 @@
-# zeta5-verification
+# Fauzan-Zeta5-Irrational-verification
 
-Independent check of A. Fauzan, "zeta(5) is irrational", 32 pp, 17 Sep 2020.
+Independent check of A. Fauzan, "zeta(5) is irrational", 32 pp, 17 September 2026.
 
-Repository: https://github.com/<your-org>/zeta5-verification
-   (replace <your-org> with the real owner before publishing;
-    the same placeholder appears in verification_note.tex title block)
+Repository: https://github.com/laichunwing/Fauzan-Zeta5-Irrational-Verification
 
 ## Files
 
-    consts.py              shared exact constants (single source of truth)
     exact.py               exact rational checks
     padic.py               p-adic / local machinery, sections 2-5
     highprec.py            A*, A_M, (5.x), (6.x), appendix-B integrals
@@ -18,9 +15,6 @@ Repository: https://github.com/<your-org>/zeta5-verification
     appendix_a.py          Table 1, I(rho), (A.9) supremum
     appendix_b.py          Table 3, Table 4, I_out
     astar.py               A_* value and range
-    run_all.py             runs every module, prints pass/fail
-    build.sh               pdflatex twice -> verification_note.pdf
-    verification_note.tex  the report
 
 ## Constants (all modules agree)
 
@@ -35,11 +29,6 @@ Repository: https://github.com/<your-org>/zeta5-verification
     I_out   = 127751/96000        exact
     deg Q   = 37n                 exact
 
-## Run
-
-    python3 run_all.py      # all modules, exit 0 = clean
-    ./build.sh              # pdflatex twice
-
 ## Source typos (printed errors, not load bearing)
 
     E1  sign of C* in (A.10)      must be positive
@@ -52,23 +41,6 @@ Repository: https://github.com/<your-org>/zeta5-verification
 
 The proof chain is closed and every constant above is re-checked.
 This is not peer review and not a formal proof.
-
-## Run
-
-```bash
-cd zeta5_release
-python3 run_all.py        # classified summary, exit 0 iff no real failure
-```
-
-`run_all.py` separates four categories so an editor / CI never mistakes an
-honest gap for a failure:
-
-| column | meaning | affects exit code? |
-|---|---|---|
-| pass | proven check | no |
-| notver | NOT VERIFIED – needs source data not on hand | **no** |
-| info | informational note | **no** |
-| fail | real negative result | **yes** |
 
 verdict `OK (honest gaps)` = clean run with NOT VERIFIED / INFO lines.
 Only `FAIL` / `ERROR(rc!=0)` turn the exit code non-zero.
