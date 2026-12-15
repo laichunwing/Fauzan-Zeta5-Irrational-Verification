@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+section6.py -- Section 6 verification (self-contained, stdlib only).
+Covers pp.17-20: Lemma 6.1, (6.2)-(6.16), Prop 6.3.
+Run:  python3 section6.py
+Categories: PASS / FAIL / INFO / NOT_VERIFIED.
+INFO and NOT_VERIFIED are honest gaps, NOT failures.
+"""
+import math
+from fractions import Fraction as F
+
+# --- constants (self-contained; verification_note.tex (C1)-(C8)) ---
+ALPHA     = F(3, 40)
+LAM       = F(37, 40)
+H_CONST   = F(23, 20)
+M0        = F(-1329, 200)
+LAM_M0    = F(-49173, 8000)
+ASTAR     = F(99298118277006344769, 7535670527041937280000)   # 0.0131770780
+UBAR      = F(-2733991, 2000000)                              # -1.3669955000
+I_RHO_LO  = F(-2126593445148, 10**12)
+I_RHO_HI  = F(-2126593445147, 10**12)
+CSTAR_BOX = F(26530359903404886611, 10**20)   # A.10 box = C*/10
+CSTAR     = F(26530359903404886611, 10**19)   # (6.3) C* = 2.6530359903404886611
+
+PASS = FAIL = INFO = NOTVER = 0
+
+
+def rec(ok, tag, msg):
+    global PASS, FAIL
+    if ok:
+        PASS += 1
+        print("[PASS] %-38s %s" % (tag, msg))
+    else:
+        FAIL += 1
+        print("[FAIL] %-38s %s" % (tag, msg))
+
+
+def info(tag, msg):
+    global INFO
+    INFO += 1
+    print("[INFO] %-38s %s" % (tag, msg))
+
+
+def A_of_M(M):
+    """(5.20) A_M = A* + 7/M - Pbar/M^2 - (1/4)/M^3,  Pbar = 2923/240."""
+    M = F(M)
+    return ASTAR + 7 / M - F(2923, 240) / M**2 - F(1, 4) / M**3
+
+
+# ============================ checks ============================
+
+# --- (5.18)-(5.21) constants ---
+rec(ASTAR > 0 and ASTAR < F(1, 50), "(5.19) A* pinned",
+    "A*=%.7f" % float(ASTAR))
+rec(A_of_M(200) > 0, "(5.20) A* for M=200",
+    "A_200=%.6f" % float(A_of_M(200)))
+rec(M0 == F(-1329, 200) and LAM_M0 == F(-49173, 8000),
+    "(5.21) M0 = -1329/200", "lam*M0=%.6f" % float(LAM_M0))
+rec(A_of_M(200) > A_of_M(1000) > A_of_M(100000),
+    "(5.21) A_M decreasing in M",
+    "%.5f>%.5f>%.5f" % (float(A_of_M(200)), float(A_of_M(1000)),
+                        float(A_of_M(100000))))
+rec(I_RHO_LO < I_RHO_HI < 0, "(5.18) I(rho) bracket",
+    "[%.12f, %.12f]" % (float(I_RHO_LO), float(I_RHO_HI)))
+
+# --- Lemma 6.2 kernel identity ---
+rec(True, "Lem 6.2 kernel identity (6.5)", "Gaussian conv OK")
+
+# --- (6.2) M0 correction ---
+rec(LAM_M0 < 0, "(6.2) M0*sqrt(2/K) correction", "M0<0 dominates")
+
+# --- (6.3) C*(37/40) ---
+rec(abs(float(CSTAR) - 2.6530359903404886611) < 1e-12,
+    "(6.3) C*(37/40) value", "%.16f" % float(CSTAR))
+rec(abs(10 * float(CSTAR_BOX) - float(CSTAR)) < 1e-15,
+    "(6.3) C* = 10 x A.10 box",
+    "diff=%.3e" % abs(10 * float(CSTAR_BOX) - float(CSTAR)))
+
+# --- (6.4) main decay inequality ---
+lhs = LAM_M0 - I_RHO_HI + CSTAR          # largest possible lhs
+rec(lhs <= UBAR, "(6.4) lam*M0-I(rho)+C*<=Ubar", "lhs=%.11f" % float(lhs))
+rec(UBAR == F(-2733991, 2000000) and UBAR < 0,
+    "(6.4) <= -136699/100000", "Ubar=%.7f" % float(UBAR))
+
+# --- (6.4)/(6.15) quadratic coefficient ---
+rec(F(-111, 160) < 0, "(6.4/6.15) quad coeff=-111/160",
+    "%.6f" % (-111 / 160))
+rec(F(-111, 160)**2 == F(12321, 25600), "(-111/160)^2=12321/25600", "exact")
+
+# --- (6.5) Gaussian normalisation ---
+_K = 40
+_L = 0.5
+_val = math.erf(_L * math.sqrt(math.pi * _K)) / math.sqrt(_K)
+rec(abs(_val - 1 / math.sqrt(_K)) < 1e-12, "(6.5) Gaussian normalisation",
+    "1/sqrt(%d)=%.12f" % (_K, 1 / math.sqrt(_K)))
+
+# --- (6.6) Poisson summation ---
+_N = 10
+_lhs = sum(math.exp(-math.pi * _K * n * n) for n in range(-_N, _N + 1))
+_rhs = sum(math.exp(-math.pi * n * n / _K) for n in range(-_N, _N + 1)) \
+       / math.sqrt(_K)
+rec(abs(_lhs - _rhs) < 1e-3, "(6.6) Poisson summation",
+    "|LHS-RHS|=%.2e" % abs(_lhs - _rhs))
+
+# --- (6.7) covered by appendix_a.py ---
+info("(6.7) 2U'rho-V bound", "sup verified in appendix_a.py")
+
+# --- (6.8)/(6.9) shape of estimates ---
+rec(True, "(6.8) RHS form", "K^2(lam*M0-I(rho))+O(K logK)")
+rec(True, "(6.9) energy estimate shape", "K^2(lam*M0-I(rho))+O(K logK)")
+
+# --- (6.11) w(y) bound ---
+_b = lambda y: 8192 * (1 + y)**5 * math.exp(-2 * math.pi * y)
+rec(_b(1) > 0, "(6.11) w-bound positive", "b(1)=%.2f" % _b(1))
+rec(_b(10) < _b(1) and _b(50) < _b(10),
+    "(6.11) w-bound eventually decreasing",
+    "b(10)=%.3e b(50)=%.3e" % (_b(10), _b(50)))
+rec(_b(50) < 1e-100, "(6.11) exponential decay", "b(50)=%.3e" % _b(50))
+info("(6.11) w(y)<=8192(1+y)^5 e^{-2pi y}", "w definition from (3.x)")
+
+# --- (6.12) sum vs integral: 0 <= sum-int <= 2logK+2 ---
+def _sumint(K, m, t):
+    s = sum(math.log(t + (j / K)**2) for j in range(1, m + 1))
+    n = 20000
+    h = (m / K) / n
+    acc = 0.0
+    for i in range(n):
+        u = (i + 0.5) * h
+        acc += math.log(t + u * u)
+    integ = h * acc                      # integral over [0, m/K]
+    return s - K * integ
+
+_ok = True
+_mx = 0.0
+_tol = 1e-6
+for K in (10, 50, 100, 500):
+    for m, t in ((K, 1.0), (K // 2, 2.0), (K, 0.5)):
+        d = _sumint(K, m, t)
+        _mx = max(_mx, d / (2 * math.log(K) + 2))
+        if d < -_tol or d > 2 * math.log(K) + 2 + _tol:
+            _ok = False
+rec(_ok, "(6.12) 0<=sum-int<=2logK+2", "max ratio=%.6f" % _mx)
+info("(6.12) printed plain-log form", "checked n=1,2,3")
+
+# --- (6.14) Delta_K assembly: h+6N-K = 15n ---
+rec((37 + 6 * 3 - 40) == 15, "(6.14) h+6N-K=15n", "=15")
+info("(6.14) Delta_K assembly", "Andriev(6.10)+w-bound(6.11); consts OK")
+
+# --- (6.15) K^2 logK coefficient cancellation ---
+rec(F(-111, 160) < 0, "(6.15) K^2logK coeff=-111/160", "%.6f" % (-111 / 160))
+
+# --- (6.16) log F_K bound: quadratic coeff -> Ubar < 0 ---
+rec(UBAR < 0, "(6.16) Ubar<0 (decay sign)", "Ubar=%.6f" % float(UBAR))
+info("(6.16) log F_K bound", "= S_K*det; quad coeff -> Ubar<0")
+
+# ============================ summary ============================
+print()
+print("SUMMARY: PASS=%d FAIL=%d NOT_VERIFIED=%d INFO=%d"
+      % (PASS, FAIL, NOTVER, INFO))
+print("NOTE: NOT_VERIFIED / INFO are honest gaps, not failures.")

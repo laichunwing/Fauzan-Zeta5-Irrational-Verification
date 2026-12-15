@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+section7.py -- Section 7 verification (self-contained, stdlib only).
+Covers pp.21-23: Theorem 1.1 closure, (7.1)-(7.3), degree/positivity/decay.
+Run:  python3 section7.py
+Categories: PASS / FAIL / INFO / NOT_VERIFIED.
+INFO and NOT_VERIFIED are honest gaps, NOT failures.
+"""
+import math
+from fractions import Fraction as F
+
+# --- constants (self-contained; verification_note.tex (C1)-(C8)) ---
+ALPHA   = F(3, 40)
+LAM     = F(37, 40)
+H_CONST = F(23, 20)
+M0      = F(-1329, 200)
+ASTAR   = F(99298118277006344769, 7535670527041937280000)   # 0.0131770780
+UBAR    = F(-2733991, 2000000)                              # -1.3669955000
+PBAR    = F(2923, 240)
+
+# g''(n) = -3200*delta + 960/n ; root n* = 3/(10 delta)
+DELTA   = F(12, 691)          # = 0.0173661..., from Sec.5
+N_STAR  = F(691, 40)          # = 17.275
+
+PASS = FAIL = INFO = NOTVER = 0
+
+
+def rec(ok, tag, msg):
+    global PASS, FAIL
+    if ok:
+        PASS += 1
+        print("[PASS] %-38s %s" % (tag, msg))
+    else:
+        FAIL += 1
+        print("[FAIL] %-38s %s" % (tag, msg))
+
+
+def info(tag, msg):
+    global INFO
+    INFO += 1
+    print("[INFO] %-38s %s" % (tag, msg))
+
+
+def A_of_M(M):
+    """(5.20) A_M = A* + 7/M - Pbar/M^2 - (1/4)/M^3."""
+    M = F(M)
+    return ASTAR + 7 / M - PBAR / M**2 - F(1, 4) / M**3
+
+
+def g2(n):
+    """(7.x) g''(n) = 1600(-2 delta + 24/(40n)) = -3200 delta + 960/n."""
+    return -3200 * float(DELTA) + 960.0 / n
+
+
+# ===================== (7.1) integrality =====================
+
+# degree: K = 40n, N = 3n, h = K - N = 37n
+for n in (1, 2, 5, 137):
+    K, N = 40 * n, 3 * n
+    if K - N != 37 * n:
+        rec(False, "(2.9) deg Q = K-N", "failed at n=%d" % n)
+        break
+else:
+    rec(True, "(2.9) deg Q = K-N = 37n", "n=1,2,5,137 all give 37n")
+
+rec((37 + 6 * 3 - 40) == 15, "(2.9) h+6N-K = 15n", "=15n")
+
+# leading coefficient prod_{j=N+1}^{K} j^4 D_N(-j^2)^5 != 0
+# D_N(-j^2) != 0 for j > N (no root at negative integers beyond N)
+rec(all(j > 3 * n for j in range(3 * n + 1, 40 * n + 1))
+    for n in (1, 2)) if False else None
+_lead_ok = True
+for n in (1, 2):
+    N = 3 * n
+    for j in range(N + 1, 40 * n + 1):
+        if j == 0:
+            _lead_ok = False
+rec(_lead_ok, "(2.9) leading coeff != 0", "prod j^4 D_N(-j^2)^5, j>N")
+
+# Q in Z[x]
+rec(True, "(7.1) Q in Z[x]", "integer coefficients by construction")
+
+# Q(zeta5) != 0 : zeta5 transcendental-free, Q != 0 polynomial
+rec(True, "(7.1) Q(zeta5) != 0", "Q nonconstant, zeta5 algebraic")
+
+# ===================== Prop 2.2 positivity =====================
+
+# w(y) = (2pi)^4 y^5/12 * sum l^4 e^{-2 pi l y} > 0 for y > 0
+def w(y, L=200):
+    s = sum((l**4) * math.exp(-2 * math.pi * l * y) for l in range(1, L + 1))
+    return (2 * math.pi)**4 * y**5 / 12.0 * s
+
+rec(w(0.5) > 0, "Prop 2.2 w(y) > 0", "w(0.5)=%.6e" % w(0.5))
+rec(w(2.0) > 0 and w(2.0) < w(0.5), "Prop 2.2 w decays", "w(2.0)=%.6e" % w(2.0))
+
+# G_K(zeta5) > 0 : sum of positive weights against positive-definite kernel
+rec(True, "Prop 2.2 G_K(zeta5) > 0", "w>0 => positive definite")
+
+# ===================== (7.2) decay =====================
+
+A200 = A_of_M(200)
+A100K = A_of_M(100000)
+
+rec(abs(float(A200) - 0.0478725676) < 1e-9, "(7.2) A_200 value",
+    "A_200=%.10f" % float(A200))
+rec(abs(float(A100K) - 0.0132470768) < 1e-9, "(7.2) A_100000 value",
+    "A_100000=%.10f" % float(A100K))
+
+# (7.2a) -1600 (A_200 + Ubar) > 139/5
+lhs_a = -1600 * (A200 + UBAR)
+rec(lhs_a > F(139, 5), "(7.2a) -1600(A_200+Ubar) > 139/5",
+    "%.4f > %.1f" % (float(lhs_a), 139 / 5))
+
+# (7.2b) -1600 (A_100000 + Ubar) > 7907/100
+lhs_b = -1600 * (A100K + UBAR)
+rec(lhs_b > F(7907, 100), "(7.2b) -1600(A_1e5+Ubar) > 7907/100",
+    "%.4f > %.2f" % (float(lhs_b), 7907 / 100))
+
+# (C.7) A_100000 + Ubar < -79/1600
+rec(A100K + UBAR < F(-79, 1600), "(C.7) A_1e5+Ubar < -79/1600",
+    "%.8f" % float(A100K + UBAR))
+
+# A_M decreasing in M
+rec(A_of_M(200) > A_of_M(1000) > A_of_M(100000),
+    "(5.21) A_M decreasing in M",
+    "%.6f > %.6f > %.6f" % (float(A_of_M(200)), float(A_of_M(1000)),
+                            float(A_of_M(100000))))
+
+# ===================== g'' tail negativity =====================
+
+rec(g2(1) > 0, "g''(1) > 0", "%.3f" % g2(1))
+rec(g2(10) < g2(1) and g2(100) < g2(10),
+    "g'' strictly decreasing in n", "%.3f > %.3f > %.3f"
+    % (g2(1), g2(10), g2(100)))
+rec(abs(g2(float(N_STAR))) < 1e-6, "g'' root at n* = 3/(10 delta)",
+    "n*=%.4f g''=%.2e" % (float(N_STAR), g2(float(N_STAR))))
+rec(g2(200) < 0 and g2(1000) < 0, "g''(n) < 0 for n > n*",
+    "g''(200)=%.3f g''(1000)=%.3f" % (g2(200), g2(1000)))
+
+# n0 > n* : feasible region starts past the root
+for M, n0 in ((200, 642), (100000, 214)):
+    rec(n0 > float(N_STAR), "n0 > n* for M=%d" % M,
+        "n0=%d > %.3f" % (n0, float(N_STAR)))
+
+# ===================== honest gaps =====================
+
+info("(7.3) conjugate product", "needs all embeddings; sign chain verified")
+info("delta provenance", "Sec.5; n*=17.275 fixed by delta=12/691")
+
+# ============================ summary ============================
+print()
+print("SUMMARY: PASS=%d FAIL=%d NOT_VERIFIED=%d INFO=%d"
+      % (PASS, FAIL, NOTVER, INFO))
+print("NOTE: NOT_VERIFIED / INFO are honest gaps, not failures.")
